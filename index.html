@@ -85,6 +85,22 @@
                     <button type="button" class="quick-amount-btn" data-amount="100">100</button>
                 </div>
             </div>
+
+                        <!-- Memo / thank you note section -->
+            <div class="form-group memo-section">
+                <label for="addMemo" class="memo-label">
+                    <input type="checkbox" id="addMemo" />
+                    Add thank you note / memo (visible on-chain)
+                </label>
+                <input 
+                    type="text" 
+                    id="memoInput" 
+                    placeholder="Thanks for coffee! ☕" 
+                    disabled 
+                    maxlength="160"
+                    class="memo-input"
+                />
+            </div>
             
             <div class="button-group">
                 <button id="sendToMyselfButton" class="send-to-myself-btn">Choose yourself</button>
