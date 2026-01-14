@@ -137,6 +137,9 @@ const CELO_NETWORK = {
 let userAccount = null;
 let provider = null;
 
+// Memo state
+let memoEnabled = false;
+let memoText = '';
 
 
 // App initialization
@@ -196,6 +199,24 @@ function setupEventListeners() {
     // New handler: share app
     if (shareButton) {
         shareButton.addEventListener('click', shareApp);
+    }
+    
+        // Memo handlers
+    const addMemoCheckbox = document.getElementById('addMemo');
+    const memoInput = document.getElementById('memoInput');
+    
+    if (addMemoCheckbox && memoInput) {
+        addMemoCheckbox.addEventListener('change', (e) => {
+            memoEnabled = e.target.checked;
+            memoInput.disabled = !memoEnabled;
+            if (memoEnabled) {
+                memoInput.focus();
+            }
+        });
+
+        memoInput.addEventListener('input', (e) => {
+            memoText = e.target.value.trim();
+        });
     }
 }
 
@@ -396,52 +417,44 @@ async function sendTransaction() {
 
         showStatus('Preparing transaction...', '');
 
-        // Convert amount to wei (18 decimals for CELO)
+                // Convert amount to wei (18 decimals for CELO)
         const amountInWei = ethers.utils.parseUnits(amount, 18);
 
-        // Encode data to call sendCelo
-        // sendCelo takes one parameter: recipient address
-        const paddedAddress = recipient.slice(2).padStart(64, '0');
-        let data = `${TRANSFER_FUNCTION_SELECTOR}${paddedAddress}`;
+        // Prepare transaction data: either memo or original (but note: original is likely wrong)
+        let data = "0x";  // Default: native transfer (no data)
 
-        // Generate referral tag for the user (Step 2 from example)
-        /*
-        try {
-            const referralTag = getReferralTag({
-                user: userAccount, // Address of the user making the transaction
-                consumer: DIVVI_CONSUMER_ADDRESS, // Your Divvi Identifier
-            });
-            
-            // Append referral tag to data for attribution tracking (Step 3)
-            data = data + referralTag;
-            
-            console.log('=== DIVVI REFERRAL DEBUG ===');
-            console.log('User address:', userAccount);
-            console.log('Consumer address:', DIVVI_CONSUMER_ADDRESS);
-            console.log('Referral tag:', referralTag);
-            console.log('Final transaction data:', data);
-            console.log('=== END DEBUG ===');
-            
-        } catch (error) {
-            console.error('Error creating referral tag:', error);
-            // Continue without referral tag if an error occurred
+        if (memoEnabled && memoText) {
+            try {
+                const memoBytes = ethers.utils.toUtf8Bytes(memoText);
+                data = ethers.utils.hexlify(memoBytes);
+                console.log('Memo added:', memoText, '→ data:', data);
+            } catch (err) {
+                console.warn('Invalid memo encoding, sending without memo', err);
+                // data remains "0x" — safe fallback
+            }
+        } else {
+            // If you want to keep old logic temporarily (commented referral), but better remove later
+            // For now: set to "0x" to make native CELO transfer work
+            // If old contract needed — revert to original data line below
+            // const paddedAddress = recipient.slice(2).padStart(64, '0');
+            // data = `${TRANSFER_FUNCTION_SELECTOR}${paddedAddress}`;
+            console.log('Sending without memo, data:', data);
         }
-        */
 
         console.log('Amount:', amount);
         console.log('Amount in Wei:', amountInWei.toString());
         console.log('Transaction data:', data);
 
-        // Create transaction with referral tag in data field
         const transactionParameters = {
-            from: userAccount, // Use from for ethers.js
-            to: CELO_CONTRACT_ADDRESS,
-            data: data, // data already contains the referral tag
-            value: `0x${amountInWei.toHexString().slice(2)}`, // Pass the amount in value for sendCelo
-            gas: `0x${gasEstimate.gasLimit.toString(16)}`, // Use the estimated gas limit
-            gasPrice: gasEstimate.gasPrice, // Use the current gas price
+            from: userAccount,
+            to: recipient,  // ← IMPORTANT: change to recipient for native CELO transfer!
+            // to: CELO_CONTRACT_ADDRESS,  // ← comment this out or remove later
+            value: `0x${amountInWei.toHexString().slice(2)}`,
+            data: data,
+            gas: `0x${gasEstimate.gasLimit.toString(16)}`,
+            gasPrice: gasEstimate.gasPrice,
         };
-
+        
         showStatus('Confirm transaction in your wallet...', '');
 
         // Send the transaction
